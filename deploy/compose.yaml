@@ -17,7 +17,9 @@ services:
       - oc_ssh:/home/openchamber/.ssh            # git remotes that need a key
       - workspaces:/home/openchamber/workspaces  # the projects themselves
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      # The image ships node, and neither wget nor curl: a wget probe fails with 127 and the
+      # container stays "unhealthy" while the UI answers 200. Probe with the runtime it has.
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
