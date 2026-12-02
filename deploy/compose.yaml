@@ -1,0 +1,30 @@
+# Pinned upstream core. The digest is the identity: a tag can move, this cannot.
+# v2.8.2, image revision c7e4188ede936d9cdee877dff73fd837e25161e0
+services:
+  openchamber:
+    image: ${OPENCHAMBER_IMAGE:?Set a pinned OpenChamber image}
+    restart: unless-stopped
+    ports:
+      # Loopback only. The container listens past its own namespace, so the UI password is
+      # mandatory, not optional. Change to 0.0.0.0:3000 only behind an authenticated tunnel.
+      - "127.0.0.1:3000:3000"
+    environment:
+      OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD:?Set a UI password}
+    volumes:
+      # Four separate lifetimes. Mixing them up means losing sessions when you upgrade.
+      - oc_config:/home/openchamber/.config      # settings, providers, agent config
+      - oc_data:/home/openchamber/.local         # sessions, history
+      - oc_ssh:/home/openchamber/.ssh            # git remotes that need a key
+      - workspaces:/home/openchamber/workspaces  # the projects themselves
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+volumes:
+  oc_config: {}
+  oc_data: {}
+  oc_ssh: {}
+  workspaces: {}
