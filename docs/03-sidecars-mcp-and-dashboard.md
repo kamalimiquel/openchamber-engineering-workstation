@@ -64,8 +64,10 @@ database full of blobs is a database you cannot copy.
 
 ## 3.3 The MCP surface
 
-Streamable HTTP on **`127.0.0.1:3210`**, never `0.0.0.0`. Six tools, each one something the operator
-would otherwise do by hand:
+Streamable HTTP published on **`127.0.0.1:3210`**. Two layers, and they are not the same: the
+process listens on `0.0.0.0` **inside the container** (Docker forwards a published port to the
+container interface, not to its loopback), and the compose mapping `127.0.0.1:3210:3210` is what
+keeps it off the LAN. Six tools, each one something the operator would otherwise do by hand:
 
 | Tool | Arguments | Answers |
 |---|---|---|

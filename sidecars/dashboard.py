@@ -14,7 +14,10 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DB = os.environ.get("WORKSTATION_DB", "/state/workstation.db")
-BIND = os.environ.get("BIND", "127.0.0.1")
+# Inside the container it listens on 0.0.0.0 on purpose: Docker forwards a published port to
+# the container interface, not to its loopback. The boundary that keeps it off the LAN is the
+# compose mapping ("127.0.0.1:3210:3210"), which is the thing to check, not this line.
+BIND = os.environ.get("BIND", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "3220"))
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "kamalimiquel/openchamber-engineering-workstation")

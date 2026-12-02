@@ -18,7 +18,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import workstation_db as wd  # noqa: E402
 
 DB = os.environ.get("WORKSTATION_DB", "/state/workstation.db")
-BIND = os.environ.get("BIND", "127.0.0.1")
+# Inside the container it listens on 0.0.0.0 on purpose: Docker forwards a published port to
+# the container interface, not to its loopback. The boundary that keeps it off the LAN is the
+# compose mapping ("127.0.0.1:3210:3210"), which is the thing to check, not this line.
+BIND = os.environ.get("BIND", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "3210"))
 WORKSPACES = os.environ.get("WORKSPACES_DIR", "/workspaces")
 MAX_RUNNING = int(os.environ.get("WORKSTATION_MAX_RUNNING", "3"))
