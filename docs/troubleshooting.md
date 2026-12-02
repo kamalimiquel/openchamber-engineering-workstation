@@ -61,6 +61,14 @@ clean. **Check:** `docker volume ls` against the four names; a fifth volume is t
 
 `Up` is the process, `healthy` is the service. **Check:** `docker inspect --format '{{.State.Health.Status}}'`.
 
+### `unhealthy` while the UI answers 200
+
+The healthcheck probes with a binary the image does not have: this image ships `node` and **neither
+`wget` nor `curl`**, so the probe exits 127 and the container stays unhealthy forever. **Check:**
+`docker compose exec openchamber sh -c 'command -v wget curl node'`; the log
+(`docker inspect --format '{{json .State.Health.Log}}'`) shows `ExitCode: 1` with no output. Probe with
+the runtime that is there (`node -e` with an HTTP GET), not with the one you expect.
+
 ### A backup of the database is missing the last writes
 
 SQLite in WAL mode keeps recent writes in `-wal`/`-shm`. **Check:** copy all three, or use
