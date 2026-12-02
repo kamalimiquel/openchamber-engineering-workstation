@@ -25,8 +25,40 @@ services:
       retries: 3
       start_period: 40s
 
+  # Stage 3: session control and a read-only dashboard over one database. The MCP is the only
+  # writer; the dashboard mounts the volume read-only, so a display bug cannot corrupt a session.
+  session-mcp:
+    build: ../sidecars
+    restart: unless-stopped
+    command: ["python3", "session_mcp.py"]
+    ports:
+      - "127.0.0.1:3210:3210"          # loopback is the authentication
+    environment:
+      WORKSTATION_DB: /state/workstation.db
+      WORKSPACES_DIR: /workspaces
+      WORKSTATION_MAX_RUNNING: "3"
+    volumes:
+      - state:/state
+      - workspaces:/workspaces:ro
+
+  dashboard:
+    build: ../sidecars
+    restart: unless-stopped
+    command: ["python3", "dashboard.py"]
+    ports:
+      - "127.0.0.1:3220:3220"
+    environment:
+      WORKSTATION_DB: /state/workstation.db
+      GITHUB_REPO: ${GITHUB_REPO:-kamalimiquel/openchamber-engineering-workstation}
+      # Read-only token, optional. Without it the panel says "not configured" instead of guessing.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - state:/state:ro
+      - workspaces:/workspaces:ro
+
 volumes:
   oc_config: {}
   oc_data: {}
   oc_ssh: {}
   workspaces: {}
+  state: {}
