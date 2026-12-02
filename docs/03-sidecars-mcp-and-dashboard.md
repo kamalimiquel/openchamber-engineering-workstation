@@ -98,6 +98,14 @@ waiting for me, and what changed since I last looked.* It opens `state/workstati
 - **Sessions** — id, profile, workspace, state, age of the last prompt.
 - **Waiting for the operator** — the questions and approvals that block an agent. This is the screen
   that earns the dashboard: without it, an agent that stops to ask is invisible.
+- **Work and GitHub progress** — the Work canvas and the issue hierarchy
+  (Epic → Technical Component → Issue), read from GitHub with a **read-only** token: what is open,
+  what closed since the last look, and which session each issue belongs to. The token is read-only on
+  purpose: the writer belongs to `architect` (stage 4), not to a display.
+- **The office** — the reference's spatial view: each session or page is a desk in a room, so the
+  number of agents working and the number stopped is legible at a glance without reading a table.
+  It is decoration on the surface and a capacity check underneath: more desks than the budget allows
+  is a bug the eye catches before the log does.
 - **Artifacts** — stage 6: name, hash, producer, revision.
 - **No write buttons.** An approval happens through the MCP or the UI that owns it; two write paths
   is how an approval gets recorded twice.
