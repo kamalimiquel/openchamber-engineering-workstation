@@ -7,10 +7,12 @@ that need real hardware — a Bambu Lab P2S printer, USB development boards and 
 This repository is the step-by-step build guide. Each stage has commands, a reason, and an
 **exit check** you can fail.
 
-> **Status.** Stage 1 (upstream core running and reachable, pinned by digest) is implemented and
-> verified on the reference machine. Stages 2–7 are an implementation plan with acceptance
-> fixtures: the reference MCP sidecar, dashboard, research adapter, engineering workers, the device
-> queue and the Windows worker are work to be built, not upstream components you can pull.
+> **Status.** Stage 1 is implemented and verified on the reference machine (Docker Engine in WSL2,
+> survives logout and reboot). Stage 2 is deployed there too: pinned by digest, `healthy`, four
+> volumes, reachable on loopback, and its state survives a restart — its last exit check (a *prompt*
+> record surviving a restart) waits for a model provider to be configured. Stages 3–7 are an
+> implementation plan with acceptance fixtures: the MCP sidecar, dashboard, research adapter,
+> engineering workers, the device queue and the Windows worker are work to be built.
 
 ## The shape of it
 
