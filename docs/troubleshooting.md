@@ -79,6 +79,13 @@ SQLite in WAL mode keeps recent writes in `-wal`/`-shm`. **Check:** copy all thr
 It was published on `0.0.0.0`. **Check:** `curl` to the port from a second machine; if it answers,
 the binding is wrong, not the auth.
 
+### The sidecar runs, logs, and the port refuses connections
+
+It bound `127.0.0.1` **inside the container**, and Docker forwards a published port to the container
+interface, not to its loopback. **Check:** `docker compose logs` shows the service started, and
+`curl` from the host gets nothing. Listen on `0.0.0.0` in the container; the LAN boundary is the
+compose mapping `127.0.0.1:3210:3210`, and that is the line to audit.
+
 ### The dashboard shows "running" after a cancel
 
 A poll cache showing data without its age. **Check:** the `updated_at` the panel displays — if it is

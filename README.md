@@ -7,12 +7,12 @@ that need real hardware — a Bambu Lab P2S printer, USB development boards and 
 This repository is the step-by-step build guide. Each stage has commands, a reason, and an
 **exit check** you can fail.
 
-> **Status.** Stage 1 is implemented and verified on the reference machine (Docker Engine in WSL2,
-> survives logout and reboot). Stage 2 is deployed there too: pinned by digest, `healthy`, four
-> volumes, reachable on loopback, and its state survives a restart — its last exit check (a *prompt*
-> record surviving a restart) waits for a model provider to be configured. Stages 3–7 are an
-> implementation plan with acceptance fixtures: the MCP sidecar, dashboard, research adapter,
-> engineering workers, the device queue and the Windows worker are work to be built.
+> **Status.** Stages 1–3 are deployed on the reference machine. Stage 1: Docker Engine in WSL2 that
+> survives logout and reboot. Stage 2: OpenChamber pinned by digest, `healthy`, four volumes, loopback
+> only, state surviving a restart (a real *prompt* record still needs a model provider). Stage 3: the
+> session MCP and the read-only dashboard are running — six tools, one SQLite writer, `healthy`, and
+> **unreachable from the LAN** — with one honest gap: sessions live in the sidecar database, not yet
+> mirrored into the OpenChamber UI. Stages 4–7 are an implementation plan with acceptance fixtures.
 
 ## The shape of it
 
