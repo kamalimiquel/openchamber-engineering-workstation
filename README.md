@@ -63,7 +63,7 @@ Everything in `docs/` was run or measured on this machine; deviations elsewhere 
 | 3 | [Session MCP and dashboard sidecars](docs/03-sidecars-mcp-and-dashboard.md) | One session visible through MCP, the UI and the dashboard; restart keeps its prompt records |
 | 4 | [Eight agent profiles](docs/04-agent-profiles.md) | `list_agents` returns all eight; Architect can dispatch three assignments |
 | 5 | [Research to plan](docs/05-research-to-plan.md) | An acceptance criterion traces to a source or a local measurement |
-| 6 | [Engineering workers](docs/06-engineering-workers.md) | KiCad report + board STEP + enclosure + firmware binary from compatible revisions |
+| 6 | [Engineering workers](docs/06-engineering-workers.md) | KiCad report + board STEP + enclosure + firmware binary from compatible revisions — the enclosure is built from the [PCB→CAD envelope](docs/interfaces/pcb-to-cad.md), never from copied dimensions |
 | 7 | [Windows worker, devices, pilot](docs/07-windows-worker-and-pilot.md) | One operator-released print and one verified flash; a restart mid-job does not repeat a physical action |
 
 Pitfalls that cost real time — the ones that fail *silently* — are collected in
