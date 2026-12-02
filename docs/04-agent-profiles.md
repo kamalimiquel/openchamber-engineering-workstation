@@ -1,0 +1,120 @@
+# Stage 4 — Eight agent profiles
+
+Goal: eight named roles that exist at once, can be chosen or delegated, and whose **permissions are
+enforced by what they can reach**, not by what their prompt politely asks them not to do.
+
+> **Status.** Implementation plan with its acceptance fixture. The role set and the IDs come from the
+> architecture proposal; the OpenCode profile format is upstream and stable.
+
+## 4.1 A profile is a role, not a session
+
+| Word | Means | Lives in |
+|---|---|---|
+| **Profile** | name, instructions, allowed tools, model | one file per role, committed |
+| **Session** | one instance of a profile working | OpenChamber state (`oc_data`) |
+| **Worker** | a service that owns a tool (KiCad, Blender, a compiler, the printer) | its own container |
+
+Eight profiles can be defined while three sessions run. Conflating profile and session is how people
+end up with "the CAD agent" as a single long-lived chat that has forgotten why it exists.
+
+## 4.2 The eight
+
+The IDs are used verbatim in profiles, issues, session records and the dashboard. Do not rename them
+per project.
+
+| ID | Role | What it may reach | Its artifact |
+|---|---|---|---|
+| `discovery` | Reads requirements, prior decisions, papers, datasheets, errata | public sources, research MCP (read-only) | a research brief and a discriminating experiment |
+| `architect` | Turns research into an executable plan, owns interfaces and tests | GitHub issue writer, all reports/artifacts (read) | issues with owners, dependencies, acceptance criteria |
+| `pcb` | Edits the electronics worktree | KiCad worker, vendor libraries, mechanical and firmware constraints (read) | schematic, board, BOM, ERC/DRC, Gerbers, board STEP |
+| `cad` | Edits the mechanical worktree | SolidCraft, Blender, a print job | native CAD, STEP assembly, 3MF, slice report |
+| `firmware-sw` | Firmware and host software | ESP-IDF / Arduino CLI / Pico SDK toolchains, device requests | source, binary + hash, toolchain versions, boot and recovery logs |
+| `general-1` | Reproduction and measurement | isolated worktree, public sources, disposable builds | a runnable experiment pinned to input versions and a measurement |
+| `general-2` | Independent integration testing | isolated worktree, fixtures, CI, assigned device access | a test report: revisions, expected vs observed, logs, defects |
+| `general-3` | Assembly and release review | worktree, BOMs, supplier data, exports, slice reports, docs | assembly sequence, parts and substitutions, compatibility record |
+
+`architect` is the **primary** agent; the other seven are selectable on their own or delegable. The
+three `general-*` profiles are interchangeable on purpose: when software testing is the bottleneck,
+all three can do it.
+
+## 4.3 Where a profile lives
+
+One Markdown file per role with YAML frontmatter, in the project's agent directory:
+
+```markdown
+---
+description: Turns research into an executable plan; owns interfaces and acceptance criteria.
+mode: primary
+model: <provider>/<model>        # explicit: never inherit a previous selection
+tools:
+  github_issue_write: true
+  github_read: true
+  bash: false
+  write: false
+---
+You are the Architect. You do not edit code or boards: you decompose, assign, and close work
+against evidence. Every issue names an owner, a dependency, an interface revision and a measurable
+acceptance criterion. You may not mark work done without an artifact hash.
+```
+
+The body is behaviour; the frontmatter is capability. A subagent profile uses `mode: subagent` and a
+narrower tool map — `general-2`, for instance, gets reading and device-test requests, not the
+GitHub writer.
+
+## 4.4 A prompt is not a permission
+
+This is the rule the whole design rests on: **a role prompt describes behaviour; a scoped credential,
+a filesystem boundary and worker-side validation enforce it.** A shared writable mount plus an
+unrestricted shell defeats any path restriction written in prose — the agent can simply read the
+other worktree.
+
+So, per profile:
+
+- **Its own worktree**, not a shared one. `architect` and `discovery` get read-only views of the
+  others; the three `general-*` get separate directories so two tests cannot overwrite each other.
+- **A tool allowlist** in the frontmatter, and behind it the MCP server refusing anything not on it.
+- **The narrow credential**: the dashboard's GitHub token is read-only; only `architect` holds the
+  issue writer. `firmware-sw` can *request* a flash; the Windows worker decides and performs it.
+
+## 4.5 Delegation: the Architect's three assignments
+
+`architect` dispatches by creating sessions, not by doing the work. The MCP call is
+`start_session(profile, workspace)` plus an `assignments` row (stage 3's empty table) carrying the
+brief; the dashboard shows the assignment next to the session so a brief never becomes a chat message
+that scrolls away.
+
+Budget: **three implementation sessions at once**, as the proposal sizes it. A fourth request is
+queued with its brief intact and says so — it is not silently dropped and it is not started "just a
+little", because a partially started assignment is indistinguishable from a finished one in the
+session list.
+
+## 4.6 First session: choose the model, explicitly
+
+The wrapper can reuse a previously selected model when a new session does not name one, and that
+produces a session running on a model nobody chose — usually discovered later, from the bill or from
+the answers. So the first `start_session` for each profile passes `model` explicitly, and
+`list_agents` reports which model each profile would use.
+
+## 4.7 Failures that do not announce themselves
+
+- **A profile with no tools.** It looks fine in the list and every task it takes stalls on the first
+  action. `list_agents` must report the tool map, and a test asserts a non-empty one.
+- **Two profiles on one worktree.** Both work, and the second commit silently rewrites the first.
+  One worktree, one profile.
+- **A prompt that "forbids" writing.** With a writable mount it is a suggestion. The boundary is the
+  mount and the credential, in that order.
+- **The fourth assignment.** If the budget is enforced by refusal with a queue, it is visible; if it
+  is enforced by ignoring the request, the operator waits forever for work that never started.
+- **An inherited model.** See 4.6: correct behaviour with the wrong model is still the wrong run.
+
+## Exit check
+
+1. `list_agents` returns **all eight** with their `mode` (`primary` for `architect`, `subagent` for
+   the rest), their model, and a non-empty tool map.
+2. `architect` dispatches **three** assignments: three sessions exist, each with its brief in
+   `assignments` and its own worktree.
+3. A fourth dispatch is **queued and says so**, and the dashboard shows it as waiting, not as running.
+4. A `general-2` session attempting the GitHub issue writer is refused by the MCP, not by the prompt.
+
+Step 4 is the one that proves the design: a profile that cannot write issues because the server says
+no, not because its instructions say please don't.
