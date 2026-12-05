@@ -68,7 +68,8 @@ services:
       OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD:?set one}
       MCP_TOKEN: ${MCP_TOKEN:?set one}
       MCP_STATE_DIR: /state
-      WORKSPACES_DIR: /workspaces
+      # Path as the OpenChamber container sees it: its /api resolves paths in its own namespace.
+      WORKSPACES_DIR: /home/openchamber/workspaces
     volumes:
       - state:/state
       - workspaces:/workspaces:ro
