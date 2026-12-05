@@ -17,6 +17,9 @@ sys.path.insert(0, HERE)
 TMP = tempfile.mkdtemp()
 os.environ["WORKSTATION_DB"] = os.path.join(TMP, "workstation.db")
 os.environ["WORKSPACES_DIR"] = TMP
+# Stage 4 reads the real profiles committed in ../agents, and a model that is chosen, not inherited.
+os.environ["PROFILES_DIR"] = os.path.abspath(os.path.join(HERE, "..", "agents"))
+os.environ["WORKSTATION_MODEL"] = "test-provider/test-model"
 os.makedirs(os.path.join(TMP, "proj-a"), exist_ok=True)
 os.makedirs(os.path.join(TMP, "proj-b"), exist_ok=True)
 
@@ -77,7 +80,7 @@ check("cancel moves the state", store.cancel_session({"id": "s-a"})["state"], "c
 
 # --- the tools we advertise ---------------------------------------------------------------------
 r = mcp.dispatch({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})
-check("six tools are listed", len(r["result"]["tools"]), 6)
+check("seven tools are listed", len(r["result"]["tools"]), 7)
 check("no tool takes a path to read", any(t["name"] == "read_file" for t in r["result"]["tools"]), False)
 
 # --- the reader cannot write --------------------------------------------------------------------
@@ -95,6 +98,34 @@ html = dashboard.page()
 check("the dashboard shows a session id", "s-r0" in html, True)
 check("...and says it reads read-only", "solo lectura" in html, True)
 check("...and does not invent a GitHub state without a token", "not configured" in html, True)
+
+# --- stage 4: the eight profiles, read from the files themselves --------------------------------
+r = mcp.dispatch({"jsonrpc": "2.0", "id": 20, "method": "tools/call",
+                  "params": {"name": "list_agents", "arguments": {}}})
+agents = json.loads(r["result"]["content"][0]["text"])
+check("eight profiles reachable through the MCP", agents["count"], 8)
+check("...with the declared ids", [p["id"] for p in agents["profiles"]], sorted(mcp.PROFILES))
+check("...architect is the only primary", agents["primary"], ["architect"])
+check("...and the rest are selectable too",
+      {p["mode"] for p in agents["profiles"] if p["id"] != "architect"}, {"all"})
+check("no profile is listed with an empty tool map",
+      [p["id"] for p in agents["profiles"] if p["tool_count"] == 0], [])
+check("no profile inherits a model by accident",
+      {p["model_source"] for p in agents["profiles"]}, {"WORKSTATION_MODEL"})
+check("a healthy profile set raises no warning", agents["warnings"], [])
+
+# A profile set that is broken must say so, not look fine in a list.
+broken = os.path.join(TMP, "agents-broken")
+os.makedirs(broken, exist_ok=True)
+with open(os.path.join(broken, "architect.md"), "w", encoding="utf-8") as fh:
+    fh.write("---\ndescription: no tools here\nmode: all\n---\nbody\n")
+bad = mcp.read_profiles(broken)
+check("a profile without tools is a warning", any("no tools" in w for w in bad["warnings"]), True)
+check("...its tool map is reported empty", bad["profiles"][0]["tool_count"], 0)
+check("...a primary that is not architect is a warning",
+      any("primary" in w for w in bad["warnings"]), True)
+check("...and profiles with no file at all are named",
+      any("no file" in w for w in bad["warnings"]), True)
 
 print("\n%s" % ("all checks pass" if not fail else "%d check(s) FAILED" % fail))
 sys.exit(1 if fail else 0)

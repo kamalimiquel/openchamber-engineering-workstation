@@ -3,8 +3,12 @@
 Goal: eight named roles that exist at once, can be chosen or delegated, and whose **permissions are
 enforced by what they can reach**, not by what their prompt politely asks them not to do.
 
-> **Status.** Implementation plan with its acceptance fixture. The role set and the IDs come from the
-> architecture proposal; the OpenCode profile format is upstream and stable.
+> **Status.** Implemented on the reference machine: the eight profiles are committed in `agents/`,
+> mounted read-only at `/agents` in the `session-mcp` sidecar, and the seventh MCP tool `list_agents`
+> reports each profile's mode, resolved model and non-empty tool map. The headless suite covers the
+> healthy set and the broken ones (no tools, wrong primary, missing files). The three-assignment
+> dispatch and the budget queue through `start_session` are the next step; the refusal of a `general-2`
+> write is enforced by the tool map, and the assertion for it comes with the dispatch work.
 
 ## 4.1 A profile is a role, not a session
 
@@ -57,9 +61,10 @@ against evidence. Every issue names an owner, a dependency, an interface revisio
 acceptance criterion. You may not mark work done without an artifact hash.
 ```
 
-The body is behaviour; the frontmatter is capability. A subagent profile uses `mode: subagent` and a
-narrower tool map — `general-2`, for instance, gets reading and device-test requests, not the
-GitHub writer.
+The body is behaviour; the frontmatter is capability. `architect` is `mode: primary`; the other seven
+are `mode: all`, which is what makes them both selectable on their own and delegable by the lead — a
+`mode: subagent` profile cannot be picked at the start of a session, and half this design is being
+able to open `pcb` directly when that is what the afternoon needs.
 
 ## 4.4 A prompt is not a permission
 
@@ -107,10 +112,39 @@ the answers. So the first `start_session` for each profile passes `model` explic
   is enforced by ignoring the request, the operator waits forever for work that never started.
 - **An inherited model.** See 4.6: correct behaviour with the wrong model is still the wrong run.
 
+## 4.8 Where the profiles actually live here
+
+Committed in `agents/` at the repository root, one file per role, and bind-mounted read-only into the
+sidecar:
+
+```
+session-mcp:
+  volumes:
+    - ../agents:/agents:ro
+  environment:
+    PROFILES_DIR: /agents
+    WORKSTATION_MODEL: ${WORKSTATION_MODEL:-}
+```
+
+Two consequences worth keeping:
+
+- **An edit is a commit, not a migration.** Change a role, restart the sidecar, `list_agents` shows
+  the new tool map. Nothing is stored in SQLite, so a profile cannot drift from what the repository says.
+- **`list_agents` reads on every call.** A mounted file is the truth; there is no startup cache to
+  go stale, which also means a typo in a frontmatter shows up immediately as a warning.
+
+`WORKSTATION_MODEL` fills the model for profiles that do not name one, and `list_agents` reports
+`model_source` (`profile`, `WORKSTATION_MODEL` or `unset`) so "which model did this run on?" is a
+query, not an investigation. When `unset` appears, the profile set is not ready to run: every
+`start_session` would fall back to whatever was selected last.
+
+The same files are what you copy into a project's `.opencode/agents/` for OpenCode itself to pick up;
+this sidecar needs them in `/agents` only because it reports the set over MCP.
+
 ## Exit check
 
-1. `list_agents` returns **all eight** with their `mode` (`primary` for `architect`, `subagent` for
-   the rest), their model, and a non-empty tool map.
+1. `list_agents` returns **all eight** with their `mode` (`primary` for `architect`, `all` for the
+   rest), their model, and a non-empty tool map.
 2. `architect` dispatches **three** assignments: three sessions exist, each with its brief in
    `assignments` and its own worktree.
 3. A fourth dispatch is **queued and says so**, and the dashboard shows it as waiting, not as running.

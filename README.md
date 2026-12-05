@@ -12,7 +12,9 @@ This repository is the step-by-step build guide. Each stage has commands, a reas
 > only, state surviving a restart (a real *prompt* record still needs a model provider). Stage 3: the
 > session MCP and the read-only dashboard are running — six tools, one SQLite writer, `healthy`, and
 > **unreachable from the LAN** — with one honest gap: sessions live in the sidecar database, not yet
-> mirrored into the OpenChamber UI. Stages 4–7 are an implementation plan with acceptance fixtures.
+> mirrored into the OpenChamber UI. Stage 4 is half done: the eight profiles and `list_agents` are in
+> place and pass their checks; the three-assignment dispatch is next. Stages 5–7 are an implementation
+> plan with acceptance fixtures.
 
 ## The shape of it
 

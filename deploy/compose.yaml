@@ -37,9 +37,14 @@ services:
       WORKSTATION_DB: /state/workstation.db
       WORKSPACES_DIR: /workspaces
       WORKSTATION_MAX_RUNNING: "3"
+      # Stage 4: profiles are files mounted read-only. The model is chosen once here, so a new
+      # session cannot silently inherit whatever was selected last.
+      PROFILES_DIR: /agents
+      WORKSTATION_MODEL: ${WORKSTATION_MODEL:-}
     volumes:
       - state:/state
       - workspaces:/workspaces:ro
+      - ../agents:/agents:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:3210/health',timeout=2)"]
       interval: 30s

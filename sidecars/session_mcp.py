@@ -25,6 +25,12 @@ BIND = os.environ.get("BIND", "0.0.0.0")
 PORT = int(os.environ.get("PORT", "3210"))
 WORKSPACES = os.environ.get("WORKSPACES_DIR", "/workspaces")
 MAX_RUNNING = int(os.environ.get("WORKSTATION_MAX_RUNNING", "3"))
+# Stage 4: the eight profiles are files, not rows. A bind mount, so an edit is a git commit and a
+# restart, not a database migration.
+PROFILES_DIR = os.environ.get("PROFILES_DIR", "/agents")
+# A profile that names no model would inherit whatever was selected last, and nobody would notice
+# until the bill or the answers look wrong. One variable fills the gap and `list_agents` reports it.
+DEFAULT_MODEL = os.environ.get("WORKSTATION_MODEL", "").strip()
 PROFILES = ("discovery", "architect", "pcb", "cad", "firmware-sw",
             "general-1", "general-2", "general-3")
 
@@ -56,7 +62,90 @@ TOOLS = [
     {"name": "list_workspaces",
      "description": "The directories OpenChamber can open.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
+    # Stage 4. Read out of the mounted profile files, so the list cannot drift from what the
+    # profiles actually say: mode, model and the tool map, including the empty ones.
+    {"name": "list_agents",
+     "description": ("The eight profiles with their mode, resolved model, tool map and any"
+                     " warning (no tools enabled, no model set, wrong primary)."),
+     "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False}},
 ]
+
+
+def parse_profile(text):
+    """Frontmatter out of one Markdown profile, without a YAML dependency.
+
+    Only what the eight profiles use: scalars, and a one-level `tools:` map of booleans. Anything
+    else stays in the body, where OpenCode will read it.
+    """
+    if not text.startswith("---"):
+        return {}, text.strip()
+    _, _, rest = text.partition("---")
+    front, _, body = rest.partition("\n---")
+    meta, tools, section = {}, {}, None
+    for raw in front.splitlines():
+        line = raw.rstrip()
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line.startswith((" ", "\t")) and section == "tools":
+            key, _, val = line.strip().partition(":")
+            tools[key.strip()] = val.strip().lower() in ("true", "yes", "1")
+            continue
+        key, _, val = line.partition(":")
+        key, val = key.strip(), val.strip()
+        section = key
+        if key != "tools":
+            meta[key] = val
+    if tools:
+        meta["tools"] = tools
+    return meta, body.strip()
+
+
+def read_profiles(dirpath=None):
+    """Every profile on disk, resolved, with the warnings a silent failure would hide."""
+    dirpath = dirpath or PROFILES_DIR
+    profiles, warnings = [], []
+    try:
+        names = sorted(n for n in os.listdir(dirpath) if n.endswith(".md"))
+    except OSError as exc:
+        return {"profiles": [], "count": 0, "primary": [], "profiles_dir": dirpath,
+                "warnings": ["cannot read %s: %s" % (dirpath, exc)]}
+    for name in names:
+        pid = name[:-3]
+        try:
+            with open(os.path.join(dirpath, name), encoding="utf-8") as fh:
+                meta, _body = parse_profile(fh.read())
+        except OSError as exc:
+            warnings.append("%s: %s" % (pid, exc))
+            continue
+        enabled = sorted(k for k, v in meta_tools(meta).items() if v)
+        model = meta.get("model") or DEFAULT_MODEL or "unset"
+        profiles.append({"id": pid,
+                         "mode": meta.get("mode") or "all",
+                         "model": model,
+                         "model_source": ("profile" if meta.get("model")
+                                          else "WORKSTATION_MODEL" if DEFAULT_MODEL else "unset"),
+                         "description": meta.get("description", ""),
+                         "tools": meta_tools(meta),
+                         "tools_enabled": enabled,
+                         "tool_count": len(enabled)})
+        if not enabled:
+            warnings.append("%s has no tools enabled: every task it takes will stall" % pid)
+        if model == "unset":
+            warnings.append("%s has no model: set WORKSTATION_MODEL or add model: to the profile" % pid)
+    primaries = [p["id"] for p in profiles if p["mode"] == "primary"]
+    if primaries != ["architect"]:
+        warnings.append("the primary profile must be architect, got %r" % (primaries,))
+    missing = [p for p in PROFILES if p not in {x["id"] for x in profiles}]
+    if missing:
+        warnings.append("declared profiles with no file: %s" % (", ".join(missing),))
+    return {"profiles": profiles, "count": len(profiles), "primary": primaries,
+            "profiles_dir": dirpath, "warnings": warnings}
+
+
+def meta_tools(meta):
+    """The tool map parse_profile attached, or an empty one — never a missing key."""
+    tools = meta.get("tools")
+    return tools if isinstance(tools, dict) else {}
 
 
 class Store:
@@ -65,7 +154,7 @@ class Store:
         self.conn = wd.connect(path)
         wd.init(self.conn)
 
-    # -- the six tools ------------------------------------------------------------------------
+    # -- the seven tools ----------------------------------------------------------------------
     def list_sessions(self, args):
         return wd.list_sessions(self.conn, args.get("state"))
 
@@ -104,6 +193,12 @@ class Store:
         except OSError as exc:
             return {"workspaces": [], "detail": "cannot list %s: %s" % (WORKSPACES, exc)}
         return {"workspaces": names}
+
+    # -- stage 4: profiles are files ------------------------------------------------------------
+    def list_agents(self, _args):
+        # Read on every call: an edit to a profile shows up without restarting anything, and the
+        # list a client sees is what is on disk right now.
+        return read_profiles()
 
 
 STORE = Store()
