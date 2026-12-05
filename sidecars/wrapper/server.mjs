@@ -45,13 +45,35 @@ async function login() {
   if (!cookie) throw new Error("login returned no cookie");
 }
 
-async function api(path, { method = "GET", query, body } = {}) {
+// Paths are resolved by the server, not composed by it: it wants an absolute target plus the active
+// workspace in `x-opencode-directory`. Two refusals live here because the server does not make them:
+// `.git` and secret-looking names.
+const FORBIDDEN = /(^|\/)(\.git|\.ssh|\.aws)(\/|$)|(^|\/)\.env($|\.)|(^|\/)(id_rsa|id_ed25519)$/;
+
+function resolveIn(directory, rel) {
+  const base = directory.replace(/\/+$/, "");
+  if (!rel || rel.includes("\0")) throw new Error("path is required");
+  const full = rel.startsWith("/") ? rel : base + "/" + rel;
+  const parts = [];
+  for (const seg of full.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") { parts.pop(); continue; }
+    parts.push(seg);
+  }
+  const out = "/" + parts.join("/");
+  if (out !== base && !out.startsWith(base + "/")) throw new Error("path escapes the project directory");
+  if (FORBIDDEN.test(out)) throw new Error("refusing to touch .git, .ssh, .aws, .env or a private key");
+  return out;
+}
+
+async function api(path, { method = "GET", query, body, directory } = {}) {
   if (!cookie || Date.now() - cookieAt > 10 * 60 * 1000) await login();
   const url = new URL(OC + path);
   for (const [k, v] of Object.entries(query || {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
   const doFetch = () => fetch(url, {
     method,
-    headers: { "content-type": "application/json", cookie },
+    headers: { "content-type": "application/json", cookie,
+               ...(directory ? { "x-opencode-directory": directory } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   let r = await doFetch();
@@ -109,7 +131,10 @@ tool("list_project_files", "One directory of a project (names, types, nothing re
 
 tool("read_project_file", "Read a text file inside a project. Paths are relative to the directory.",
   S({ directory: { type: "string" }, path: { type: "string" } }, ["directory", "path"]),
-  async (a) => ({ path: a.path, content: await api("/api/fs/read", { query: { directory: a.directory, path: a.path } }) }));
+  async (a) => {
+    const target = resolveIn(a.directory, a.path);
+    return { path: target, content: await api("/api/fs/read", { query: { path: target }, directory: a.directory }) };
+  });
 
 tool("search_project_files", "Search file contents in a project.",
   S({ directory: { type: "string" }, query: { type: "string" } }, ["directory", "query"]),
@@ -210,8 +235,9 @@ tool("write_project_file", "Write a text file in a project (utf8, base64 or data
       if (!m) throw new Error("data_url must be a base64 data: URL");
       text = Buffer.from(m[1], "base64").toString("utf8");
     }
-    const r = await api("/api/fs/write", { method: "POST", query: { directory: a.directory },
-                                           body: { path: a.path, content: text } });
+    const target = resolveIn(a.directory, a.path);
+    const r = await api("/api/fs/write", { method: "POST", directory: a.directory,
+                                           body: { path: target, content: text } });
     return { written: r.path, bytes: Buffer.byteLength(text, "utf8"), committed: false, pushed: false };
   });
 
