@@ -197,6 +197,24 @@ tool("run_slash_command", "Run a slash command in a session.",
   S({ id: { type: "string" }, command: { type: "string" } }, ["id", "command"]),
   async (a) => api(`/api/session/${encodeURIComponent(a.id)}/command`, { method: "POST", body: { command: a.command } }));
 
+tool("write_project_file", "Write a text file in a project (utf8, base64 or data: URL). It never commits or pushes.",
+  S({ directory: { type: "string" }, path: { type: "string" }, content: { type: "string" },
+      encoding: { type: "string", enum: ["utf8", "base64", "data_url"] } }, ["directory", "path", "content"]),
+  async (a) => {
+    const enc = a.encoding || "utf8";
+    let text = a.content;
+    if (enc === "base64") {
+      text = Buffer.from(a.content, "base64").toString("utf8");
+    } else if (enc === "data_url") {
+      const m = /^data:[^,]*;base64,([\s\S]*)$/.exec(a.content);
+      if (!m) throw new Error("data_url must be a base64 data: URL");
+      text = Buffer.from(m[1], "base64").toString("utf8");
+    }
+    const r = await api("/api/fs/write", { method: "POST", query: { directory: a.directory },
+                                           body: { path: a.path, content: text } });
+    return { written: r.path, bytes: Buffer.byteLength(text, "utf8"), committed: false, pushed: false };
+  });
+
 // --- declared, deliberately not wired on this build ---------------------------------------------
 const unavailable = [
   ["list_agents", "agent profiles as OpenChamber sees them", "no /api endpoint in this build"],
@@ -211,7 +229,6 @@ const unavailable = [
   ["restore_session", "restore an archived session", "no endpoint exposed"],
   ["list_scheduled_tasks", "scheduled tasks", "scheduler endpoints not exposed"],
   ["run_scheduled_task", "run a scheduled task now", "scheduler endpoints not exposed"],
-  ["write_project_file", "write a file in a project", "POST /api/fs/write exists; not verified yet"],
   ["project_auto_push", "commit and push a project", "deliberately not a side effect of a write"],
   ["publish_dashboard_html", "publish a dashboard canvas", "dashboard moved to its own service"],
   ["delete_dashboard_content", "delete a dashboard canvas", "dashboard moved to its own service"],
