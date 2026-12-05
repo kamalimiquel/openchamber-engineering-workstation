@@ -15,13 +15,11 @@ what needs real hardware — a Bambu Lab P2S printer, USB development boards and
 This repository is the step-by-step build guide. Each stage has commands, a reason, and an
 **exit check** you can fail.
 
-> **Status.** Stages 1–4 are implemented on the reference machine. Stage 1: Docker Engine in WSL2 that
-> survives logout and reboot. Stage 2: OpenChamber pinned by digest, `healthy`, four volumes, loopback
-> only, state surviving a restart. Stage 3: the session MCP and the read-only dashboard — seven tools,
-> one SQLite writer, `healthy`, **unreachable from the LAN** — with one honest gap: sessions live in
-> the sidecar database, not yet mirrored into the OpenChamber UI. Stage 4: eight profile files,
-> `list_agents`, the model wired to the provider, and the Architect's dispatch with a queue that says
-> why it queued. Stages 5–7 are an implementation plan with acceptance fixtures.
+> **Status.** Stages 1–3 run on the reference machine. The control plane is the `wrapper` service on
+> `127.0.0.1:3211/mcp/<token>`: 39 tools, 20 wired to OpenChamber's own `/api`, 19 declared
+> unavailable with the reason. Verified end to end — a session created through the wrapper got a model
+> answer, and a repeated prompt returned the same job instead of a second one. The dashboard reads the
+> wrapper, and the duplicate session store is gone: sessions are OpenChamber's. Stages 4–7 are plans.
 
 ## The shape of it
 
