@@ -55,6 +55,32 @@ services:
       retries: 3
       start_period: 10s
 
+  # Control plane: drives OpenChamber through its own /api, authenticated with the UI password.
+  # Bind is 0.0.0.0 inside the container; the host publishes on loopback only, and the path carries
+  # a secret segment (MCP_TOKEN) so a stray local process does not get a free control plane.
+  wrapper:
+    build: ../sidecars/wrapper
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3211:3210"
+    environment:
+      OPENCHAMBER_URL: http://openchamber:3000
+      OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD:?set one}
+      MCP_TOKEN: ${MCP_TOKEN:?set one}
+      MCP_STATE_DIR: /state
+      WORKSPACES_DIR: /workspaces
+    volumes:
+      - state:/state
+      - workspaces:/workspaces:ro
+    depends_on:
+      - openchamber
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3210/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   dashboard:
     build: ../sidecars
     restart: unless-stopped
