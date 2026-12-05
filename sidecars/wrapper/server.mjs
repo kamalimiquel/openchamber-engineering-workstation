@@ -137,7 +137,7 @@ tool("usage_limits", "Provider usage limits, if the build reports any.",
   S(), async () => api("/api/experimental/usage/limits"));
 
 tool("list_models", "Providers and models this workstation knows.",
-  S(), async () => api("/api/providers"));
+  S(), async () => api("/api/provider"));
 
 tool("list_pending_input", "Forms waiting for an operator answer in one session.",
   S({ id: { type: "string" } }, ["id"]),
