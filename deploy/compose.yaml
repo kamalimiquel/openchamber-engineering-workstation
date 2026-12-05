@@ -10,6 +10,9 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       OPENCHAMBER_UI_PASSWORD: ${OPENCHAMBER_UI_PASSWORD:?Set a UI password}
+      # Model provider. The key lives in .env (git-ignored) and never in the image or the repo;
+      # opencode.json reads it with {env:NOUS_API_KEY} so the config file stays shareable.
+      NOUS_API_KEY: ${NOUS_API_KEY:-}
     volumes:
       # Four separate lifetimes. Mixing them up means losing sessions when you upgrade.
       - oc_config:/home/openchamber/.config      # settings, providers, agent config
