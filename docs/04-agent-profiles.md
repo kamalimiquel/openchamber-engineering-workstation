@@ -93,6 +93,11 @@ queued with its brief intact and says so — it is not silently dropped and it i
 little", because a partially started assignment is indistinguishable from a finished one in the
 session list.
 
+The budget counts **`idle` and `running`**, not only `running`: an `idle` session is an assignment
+that has been dispatched and not prompted yet, and it already owns a worktree and a slot. Counting
+only `running` let a fourth assignment start while three sat half-started — a bug the dashboard
+made visible the moment the fourth appeared as `queued` next to three untouched sessions.
+
 ## 4.6 First session: choose the model, explicitly
 
 The wrapper can reuse a previously selected model when a new session does not name one, and that

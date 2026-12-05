@@ -56,7 +56,7 @@ check("three running counted", wd.count_running(conn), 3)
 store = mcp.Store(os.environ["WORKSTATION_DB"])
 answer = store.start_session({"profile": "cad", "workspace": "/w/proj-a"})
 check("the fourth session is queued", answer["queued"], True)
-check("...with a reason", "already running" in answer["reason"], True)
+check("...with a reason", "hold a slot" in answer["reason"], True)
 check("...and its state says queued", answer["session"]["state"], "queued")
 
 # --- prompts move the session and record the outcome --------------------------------------------
@@ -77,6 +77,18 @@ check("an extra argument is refused", mcp.dispatch(
     {"jsonrpc": "2.0", "id": 3, "method": "tools/call",
      "params": {"name": "list_sessions", "arguments": {"shell": "rm -rf"}}})["error"]["code"], -32602)
 check("cancel moves the state", store.cancel_session({"id": "s-a"})["state"], "cancelled")
+
+# --- the budget counts dispatched-but-unprompted assignments ------------------------------------
+budget_db = os.path.join(TMP, "budget.db")
+fresh = wd.connect(budget_db)
+wd.init(fresh)
+for i in range(3):
+    wd.create_session(fresh, "pcb", "/w/dispatch-%d" % i)      # idle: assigned, not prompted yet
+check("an unprompted assignment holds a slot", wd.count_active(fresh), 3)
+budget_store = mcp.Store(budget_db)
+queued_answer = budget_store.start_session({"profile": "cad", "workspace": "/w/x"})
+check("...so the fourth is queued before anyone prompts", queued_answer["queued"], True)
+check("...and it says why", "hold a slot" in queued_answer["reason"], True)
 
 # --- the tools we advertise ---------------------------------------------------------------------
 r = mcp.dispatch({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})

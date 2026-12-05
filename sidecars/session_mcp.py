@@ -168,14 +168,14 @@ class Store:
         profile = args.get("profile")
         if profile not in PROFILES:
             raise ValueError("profile must be one of %s" % (list(PROFILES),))
-        running = wd.count_running(self.conn)
+        running = wd.count_active(self.conn)
         queued = running >= MAX_RUNNING
         sess = wd.create_session(self.conn, profile, args["workspace"], state="queued" if queued else "idle")
         if args.get("brief"):
             wd.add_assignment(self.conn, sess["id"], args["brief"])
             sess = wd.get_session(self.conn, sess["id"])
         return {"session": sess, "queued": queued, "running_budget": MAX_RUNNING,
-                "reason": ("queued: %d sessions are already running" % running) if queued else ""}
+                "reason": ("queued: %d sessions already hold a slot" % running) if queued else ""}
 
     def send_prompt(self, args):
         return wd.add_prompt(self.conn, args["id"], args["text"])

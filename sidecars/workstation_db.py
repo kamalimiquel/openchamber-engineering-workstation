@@ -132,3 +132,14 @@ def add_assignment(conn, sid: str, brief: str) -> dict:
 
 def count_running(conn) -> int:
     return int(conn.execute("SELECT count(*) FROM sessions WHERE state='running'").fetchone()[0])
+
+
+def count_active(conn) -> int:
+    """Sessions that hold a slot: running, or created and waiting for its first prompt.
+
+    An `idle` session is a dispatched assignment that has not been prompted yet. Counting only
+    `running` would let a fourth assignment start while three sit half-started, which is exactly
+    the state the proposal calls indistinguishable from a finished one.
+    """
+    return int(conn.execute(
+        "SELECT count(*) FROM sessions WHERE state IN ('idle','running')").fetchone()[0])
