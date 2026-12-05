@@ -16,7 +16,7 @@ This repository is the step-by-step build guide. Each stage has commands, a reas
 **exit check** you can fail.
 
 > **Status.** Stages 1–3 run on the reference machine. The control plane is the `wrapper` service on
-> `127.0.0.1:3211/mcp/<token>`: 39 tools, 20 wired to OpenChamber's own `/api`, 19 declared
+> `127.0.0.1:3211/mcp/<token>`: 39 tools, 21 wired to OpenChamber's own `/api`, 18 declared
 > unavailable with the reason. Verified end to end — a session created through the wrapper got a model
 > answer, and a repeated prompt returned the same job instead of a second one. The dashboard reads the
 > wrapper, and the duplicate session store is gone: sessions are OpenChamber's. Stages 4–7 are plans.
