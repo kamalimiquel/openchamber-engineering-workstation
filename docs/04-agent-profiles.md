@@ -3,12 +3,14 @@
 Goal: eight named roles that exist at once, can be chosen or delegated, and whose **permissions are
 enforced by what they can reach**, not by what their prompt politely asks them not to do.
 
-> **Status.** Implemented on the reference machine: the eight profiles are committed in `agents/`,
-> mounted read-only at `/agents` in the `session-mcp` sidecar, and the seventh MCP tool `list_agents`
-> reports each profile's mode, resolved model and non-empty tool map. The headless suite covers the
-> healthy set and the broken ones (no tools, wrong primary, missing files). The three-assignment
-> dispatch and the budget queue through `start_session` are the next step; the refusal of a `general-2`
-> write is enforced by the tool map, and the assertion for it comes with the dispatch work.
+> **Status.** Implemented and exercised on the reference machine: the eight profiles are committed in
+> `agents/`, mounted read-only at `/agents` in the `session-mcp` sidecar, and `list_agents` reports
+> each profile's mode, resolved model (from `WORKSTATION_MODEL`) and non-empty tool map with zero
+> warnings. The dispatch works: three assignments (`pcb`, `cad`, `firmware-sw`) hold slots and a fourth
+> is queued with its brief and the reason. `github_issue_write` is refused by the server (`-32601`,
+> the tool does not exist) rather than by a prompt. Not yet proven: a real model turn inside the
+> OpenChamber UI — the provider is configured and the key answers a tool-calling request, but the
+> session prompt itself has not been driven from here.
 
 ## 4.1 A profile is a role, not a session
 
