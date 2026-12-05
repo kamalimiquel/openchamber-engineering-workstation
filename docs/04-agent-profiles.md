@@ -155,7 +155,15 @@ this sidecar needs them in `/agents` only because it reports the set over MCP.
 2. `architect` dispatches **three** assignments: three sessions exist, each with its brief in
    `assignments` and its own worktree.
 3. A fourth dispatch is **queued and says so**, and the dashboard shows it as waiting, not as running.
-4. A `general-2` session attempting the GitHub issue writer is refused by the MCP, not by the prompt.
+4. A `general-2` session **cannot create issues**: the control-plane wrapper's GitHub tools
+   (`list_github_issues`, `get_github_issue`) are read-only by construction, and the Architect's write
+   path is a separate repository-scoped credential on the agent side. The boundary is the credential,
+   not a tool that answers "no".
 
-Step 4 is the one that proves the design: a profile that cannot write issues because the server says
-no, not because its instructions say please don't.
+> Correction to an earlier draft of this document: it claimed a `github_issue_write` tool would be
+> refused with `-32601`, and that this proved the design. It proved nothing — that tool never existed
+> on the control plane, and inventing a failure is not a permission model. The reference wrapper has no
+> issue-writing tool at all, deliberately.
+
+Step 4 is the one that proves the design: `general-2` cannot write issues because it holds no
+credential that could, and the Architect can because it holds one — not because a prompt asks nicely.

@@ -3,9 +3,33 @@
 Goal: one session that can be **started, prompted and inspected from three places** — the OpenChamber
 UI, an MCP client, and a read-only dashboard — without three copies of the truth.
 
-> **Status.** Implementation plan with its acceptance fixture. Nothing in this stage is an upstream
-> component you can pull: the MCP sidecar and the dashboard are small services you build, and the
-> schema below is the contract between them.
+> **Status — and a correction.** As built here this stage is a **placeholder with the wrong shape**.
+> The reference is `openchamber-mcp` (the supplied zip): **36 tools** over Streamable HTTP on
+> `127.0.0.1:3210`, driving OpenChamber through `openchamber <cmd> --json` and its `/api` with a
+> UI-password session cookie, and keeping **no session store of its own**. What runs on the reference
+> machine today is a hand-written 7-tool sidecar with its own SQLite — it duplicates the session truth
+> the reference deliberately leaves with OpenChamber, and the drift this section warns about is exactly
+> what it invites. Porting `server.mjs` is the remaining work here, not writing a smaller lookalike.
+
+## 3.0 MCP is the control plane, not the tool bus
+
+Two different interfaces get called "MCP" in this design, and mixing them up is the mistake that
+costs a rewrite:
+
+| Interface | Direction | What crosses it |
+|---|---|---|
+| **`openchamber-mcp`** (this stage) | external client → workstation | tasks: `create_session`, `send_prompt`, `read_session`, `list_pending_input`, `project_auto_push`, `write_project_file`, … |
+| **An agent's own tool access** (stages 5–6) | agent → engineering tool | whatever the agent judges best: `kicad-cli`, `blender -b`, an ESP-IDF image, a native MCP server, a shell |
+
+The wrapper is how ChatGPT or Claude Code hands work to the workstation and reads back what happened.
+It is not a bus that every engineering tool must be plugged into: an agent that has `kicad-cli` in its
+container runs it. Routing that through an extra MCP server adds a process, a hop and a second way to
+fail between the agent and the compiler.
+
+The reference also settles the authentication question this deployment hit: the wrapper reads the UI
+password from `OPENCHAMBER_UI_PASSWORD` or from `~/.config/openchamber/run/openchamber-<port>.json`,
+logs in to `POST /auth/session`, and reuses the `oc_ui_session` cookie for ten minutes. That file — the
+one OpenChamber writes at startup — is why the password exists and what it is for.
 
 ## 3.1 One writer, three readers
 

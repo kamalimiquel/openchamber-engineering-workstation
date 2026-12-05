@@ -1,8 +1,16 @@
 # OpenChamber Engineering Workstation
 
-An eight-agent engineering workstation on Windows 11: **OpenChamber + OpenCode** as the control
-surface, **MCP** as the way agents reach engineering tools, and a **Windows worker** for the things
-that need real hardware — a Bambu Lab P2S printer, USB development boards and Raspberry Pis.
+An eight-agent engineering workstation on Windows 11: **OpenChamber + OpenCode** run the agents,
+**MCP is the control plane** an outside client (ChatGPT, Claude Code, this workstation's own
+dashboard) uses to send tasks in and read back what the agents did, and a **Windows worker** handles
+what needs real hardware — a Bambu Lab P2S printer, USB development boards and Raspberry Pis.
+
+> **What MCP is, and is not.** MCP here is the *inbound* interface: an external client calls
+> `create_session`, `send_prompt`, `list_pending_input`, `read_session` and the rest of the reference
+> wrapper's tools, and OpenChamber carries the work out. It is **not** the channel through which an
+> agent reaches KiCad, Blender or a compiler. That is each agent's decision: a CLI, a native MCP
+> server of its own, an HTTP adapter — whichever suits the tool. Confusing the two puts an extra hop,
+> a second process and a second failure mode between an agent and the compiler it is trying to run.
 
 This repository is the step-by-step build guide. Each stage has commands, a reason, and an
 **exit check** you can fail.
@@ -19,12 +27,12 @@ This repository is the step-by-step build guide. Each stage has commands, a reas
 
 ```mermaid
 flowchart TD
+    External["External MCP client<br/>ChatGPT · Claude Code"] -->|"MCP over HTTPS<br/>create_session · send_prompt<br/>read_session · list_pending_input"| Wrapper["openchamber-mcp<br/>127.0.0.1:3210"]
     Operator["Windows browser"] --> Chamber["OpenChamber + OpenCode<br/>127.0.0.1:3000"]
     Operator --> Dashboard["Work dashboard<br/>127.0.0.1:3220"]
-    External["External MCP client"] --> Session["Session-control MCP<br/>127.0.0.1:3210"]
-    Dashboard --> Session
-    Session --> Chamber
-    Chamber --> Research["Research + GitHub MCP"]
+    Wrapper -->|"CLI --json + /api,<br/>UI-password cookie"| Chamber
+    Dashboard --> Wrapper
+    Chamber --> Research["Research MCP"]
     Chamber --> PCB["KiCad worker"]
     Chamber --> CAD["CAD + Blender workers"]
     Chamber --> FW["Firmware build workers"]
